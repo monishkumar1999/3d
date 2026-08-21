@@ -44,8 +44,12 @@ function ARModelGroup({
         }
 
         if (placement.isPlacedRef.current && !placement.isRepositioningRef.current) {
-            // Anchored state: lock strictly at physical world space position and rotation
-            groupRef.current.position.copy(placement.placedPositionRef.current);
+            // Anchored state: lock strictly at physical world space position + Y-axis vertical height offset
+            const pos = placement.placedPositionRef.current.clone();
+            if (placement.yOffset) {
+                pos.y += placement.yOffset;
+            }
+            groupRef.current.position.copy(pos);
 
             // Combine placed world orientation with user Y-axis rotation gesture
             const q = placement.placedQuaternionRef.current.clone();
@@ -59,7 +63,11 @@ function ARModelGroup({
             // Placement / Scanning preview state: follow hit-test reticle or camera world position
             const currentData = reticleDataRef?.current;
             if (currentData && currentData.visible && currentData.position) {
-                groupRef.current.position.copy(currentData.position);
+                const previewPos = currentData.position.clone();
+                if (placement.yOffset) {
+                    previewPos.y += placement.yOffset;
+                }
+                groupRef.current.position.copy(previewPos);
                 if (currentData.quaternion) {
                     groupRef.current.quaternion.copy(currentData.quaternion);
                 }
@@ -72,6 +80,9 @@ function ARModelGroup({
 
                 const offset = new THREE.Vector3(0, -0.4, -1.5).applyQuaternion(worldQuat);
                 worldPos.add(offset);
+                if (placement.yOffset) {
+                    worldPos.y += placement.yOffset;
+                }
 
                 groupRef.current.position.copy(worldPos);
                 groupRef.current.quaternion.copy(worldQuat);
@@ -127,12 +138,13 @@ function ARSceneContent({
         }
     }, [isARActive, activeSession, gl, scene]);
 
-    // Bind Gesture Controller for multi-touch scale and Y-axis rotation
+    // Bind Gesture Controller for multi-touch scale, Y-axis rotation, and single-touch Y-axis vertical movement
     useGestureController({
         isARActive,
         isPlaced: placement.isPlaced,
         setScale: placement.setScale,
         setYRotation: placement.setYRotation,
+        setYOffset: placement.setYOffset,
     });
 
     // Per-frame hardware spatial anchor pose update from ARCore / ARKit
@@ -252,8 +264,10 @@ export default function ARManager({ modelComponent, modelProps, className = "w-f
         }
 
         try {
-            const domOverlayRoot = document.getElementById("ar-overlay-root") || document.body;
-            const session = await requestARSession({ domOverlayElement: domOverlayRoot });
+            // Use document.body as domOverlayElement so ALL fixed-position UI elements
+            // (including the Y-axis elevator at z-index 100010) are visible in Google WebXR.
+            // Chrome WebXR only renders DOM elements inside the domOverlay root.
+            const session = await requestARSession({ domOverlayElement: document.body });
 
             session.addEventListener("end", () => {
                 setIsARActive(false);
@@ -289,11 +303,14 @@ export default function ARManager({ modelComponent, modelProps, className = "w-f
                 isRepositioning={placement.isRepositioning}
                 reticleVisible={reticleVisible}
                 scale={placement.scale}
+                yOffset={placement.yOffset}
                 onEnterAR={handleEnterAR}
                 onExitAR={handleExitAR}
                 onPlace={placement.placeObject}
                 onReposition={placement.repositionObject}
                 onResetScale={placement.resetScale}
+                onMoveY={(delta) => placement.setYOffset((prev) => prev + delta)}
+                onResetYOffset={placement.resetYOffset}
                 showUnsupportedModal={showUnsupportedModal}
                 onCloseUnsupportedModal={() => setShowUnsupportedModal(false)}
             />

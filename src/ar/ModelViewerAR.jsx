@@ -11,7 +11,7 @@
  * Accepts a pre-exported customized GLB Blob URL as `src`.
  */
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import { X, Camera, Scan, CheckCircle2, AlertTriangle, Box } from "lucide-react";
 
 // Ensure the <model-viewer> web component is loaded once globally
@@ -44,6 +44,49 @@ export default function ModelViewerAR({ src, productName = "Product", onClose })
     const [canActivateAR, setCanActivateAR] = useState(false);
     const [arStatus, setArStatus] = useState(AR_STATUS.NOT_PRESENTING);
     const [isARActive, setIsARActive] = useState(false);
+    const [yOffset, setYOffset] = useState(0); // Y-axis elevation offset in meters
+
+    // Hold-to-repeat refs for Y-axis buttons
+    const yIntervalRef = useRef(null);
+    const yTimeoutRef = useRef(null);
+
+    const applyYOffset = useCallback((newOffset) => {
+        setYOffset(newOffset);
+        // model-viewer: adjust the camera target Y to visually raise/lower the model
+        const mv = modelViewerRef.current;
+        if (mv && typeof mv.cameraTarget !== "undefined") {
+            try {
+                // cameraTarget shifts where the model is centered — moves the model up/down
+                mv.cameraTarget = `0m ${newOffset.toFixed(3)}m 0m`;
+            } catch (_) {}
+        }
+    }, []);
+
+    const startYMove = useCallback((delta) => {
+        const move = () => setYOffset((prev) => {
+            const next = parseFloat((prev + delta).toFixed(3));
+            applyYOffset(next);
+            return next;
+        });
+        move();
+        yTimeoutRef.current = setTimeout(() => {
+            yIntervalRef.current = setInterval(move, 150);
+        }, 400);
+    }, [applyYOffset]);
+
+    const stopYMove = useCallback(() => {
+        clearTimeout(yTimeoutRef.current);
+        clearInterval(yIntervalRef.current);
+        yTimeoutRef.current = null;
+        yIntervalRef.current = null;
+    }, []);
+
+    const resetYOffset = useCallback(() => {
+        applyYOffset(0);
+    }, [applyYOffset]);
+
+    // Cleanup on unmount
+    useEffect(() => () => stopYMove(), [stopYMove]);
 
     // Load <model-viewer> script on mount
     useEffect(() => {
@@ -218,6 +261,128 @@ export default function ModelViewerAR({ src, productName = "Product", onClose })
                             }}
                         >
                             📱 Move phone slowly to detect floor
+                        </div>
+
+                        {/* ── Y-Axis Elevator: always rendered, visible as soon as AR starts */}
+                        <div
+                            style={{
+                                position: "fixed",
+                                right: "12px",
+                                top: "50%",
+                                transform: "translateY(-50%)",
+                                zIndex: 9999,
+                                display: isARActive ? "flex" : "none",
+                                flexDirection: "column",
+                                alignItems: "center",
+                                gap: "6px",
+                                background: "rgba(15,23,42,0.95)",
+                                backdropFilter: "blur(20px)",
+                                border: "1px solid rgba(99,102,241,0.5)",
+                                padding: "10px 8px",
+                                borderRadius: "24px",
+                                boxShadow: "0 8px 32px rgba(99,102,241,0.4)",
+                                touchAction: "none",
+                                userSelect: "none",
+                                pointerEvents: "auto",
+                            }}
+                        >
+                            {/* Label */}
+                            <span style={{ fontSize: "9px", color: "#818cf8", fontWeight: 900, textTransform: "uppercase", letterSpacing: "0.1em" }}>
+                                Y Axis
+                            </span>
+
+                            {/* +Y Button */}
+                            <button
+                                onPointerDown={(e) => { e.stopPropagation(); startYMove(0.05); }}
+                                onPointerUp={stopYMove}
+                                onPointerLeave={stopYMove}
+                                onPointerCancel={stopYMove}
+                                style={{
+                                    width: "60px",
+                                    height: "60px",
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    gap: "2px",
+                                    background: "linear-gradient(160deg, #6366f1, #4338ca)",
+                                    color: "#fff",
+                                    border: "1px solid rgba(99,102,241,0.5)",
+                                    borderRadius: "16px",
+                                    fontWeight: 900,
+                                    fontSize: "11px",
+                                    cursor: "pointer",
+                                    boxShadow: "0 4px 16px rgba(99,102,241,0.5)",
+                                    touchAction: "none",
+                                }}
+                            >
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+                                <span>+Y</span>
+                            </button>
+
+                            {/* Height Badge */}
+                            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "4px 0" }}>
+                                <span style={{
+                                    fontSize: "13px",
+                                    fontWeight: 900,
+                                    color: yOffset > 0 ? "#34d399" : yOffset < 0 ? "#f87171" : "#ffffff",
+                                    lineHeight: 1,
+                                }}>
+                                    {yOffset > 0 ? `+${Math.round(yOffset * 100)}` : Math.round(yOffset * 100)}
+                                </span>
+                                <span style={{ fontSize: "9px", color: "#94a3b8", fontWeight: 600, textTransform: "uppercase" }}>cm</span>
+                            </div>
+
+                            {/* -Y Button */}
+                            <button
+                                onPointerDown={(e) => { e.stopPropagation(); startYMove(-0.05); }}
+                                onPointerUp={stopYMove}
+                                onPointerLeave={stopYMove}
+                                onPointerCancel={stopYMove}
+                                style={{
+                                    width: "60px",
+                                    height: "60px",
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    gap: "2px",
+                                    background: "linear-gradient(160deg, #ef4444, #b91c1c)",
+                                    color: "#fff",
+                                    border: "1px solid rgba(239,68,68,0.5)",
+                                    borderRadius: "16px",
+                                    fontWeight: 900,
+                                    fontSize: "11px",
+                                    cursor: "pointer",
+                                    boxShadow: "0 4px 16px rgba(239,68,68,0.4)",
+                                    touchAction: "none",
+                                }}
+                            >
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                <span>-Y</span>
+                            </button>
+
+                            {/* Reset button */}
+                            {Math.abs(yOffset) > 0.005 && (
+                                <button
+                                    onClick={resetYOffset}
+                                    style={{
+                                        marginTop: "2px",
+                                        width: "60px",
+                                        padding: "6px 0",
+                                        background: "rgba(255,255,255,0.1)",
+                                        color: "#fff",
+                                        border: "1px solid rgba(255,255,255,0.2)",
+                                        borderRadius: "12px",
+                                        fontSize: "10px",
+                                        fontWeight: 800,
+                                        cursor: "pointer",
+                                        touchAction: "none",
+                                    }}
+                                >
+                                    Reset
+                                </button>
+                            )}
                         </div>
                     </model-viewer>
                 ) : (

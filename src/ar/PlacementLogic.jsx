@@ -12,6 +12,7 @@ export function usePlacementLogic({ isARActive, reticleDataRef, session = null }
     const [isPlaced, setIsPlaced] = useState(false);
     const [scale, setScale] = useState(1.0);
     const [yRotation, setYRotation] = useState(0);
+    const [yOffset, setYOffset] = useState(0);
     const [isRepositioning, setIsRepositioning] = useState(false);
 
     // Ref-backed storage to lock position firmly & prevent tap displacement
@@ -100,6 +101,13 @@ export function usePlacementLogic({ isARActive, reticleDataRef, session = null }
     }, []);
 
     /**
+     * Resets Y-axis vertical offset back to 0.
+     */
+    const resetYOffset = useCallback(() => {
+        setYOffset(0);
+    }, []);
+
+    /**
      * Resets placement and transformation state completely.
      */
     const resetPlacement = useCallback(() => {
@@ -115,6 +123,7 @@ export function usePlacementLogic({ isARActive, reticleDataRef, session = null }
         placedQuaternionRef.current.identity();
         setScale(1.0);
         setYRotation(0);
+        setYOffset(0);
     }, []);
 
     // Bind WebXR 'select' event (screen tap in AR mode)
@@ -143,6 +152,9 @@ export function usePlacementLogic({ isARActive, reticleDataRef, session = null }
         setScale,
         yRotation,
         setYRotation,
+        yOffset,
+        setYOffset,
+        resetYOffset,
         isRepositioning,
         isRepositioningRef,
         anchorRef,

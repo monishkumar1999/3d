@@ -34,14 +34,16 @@ export async function requestARSession({ domOverlayElement = null } = {}) {
     }
 
     // Require local-floor space for stationary real-world surface anchoring
+    // dom-overlay is required so custom UI buttons always appear over the AR camera feed
     const sessionInit = {
         requiredFeatures: ["hit-test", "local-floor"],
         optionalFeatures: ["dom-overlay", "light-estimation", "anchors"],
     };
 
-    if (domOverlayElement) {
-        sessionInit.domOverlay = { root: domOverlayElement };
-    }
+    // Use document.body as the domOverlay root so ALL fixed-position UI elements
+    // (including the Y-axis elevator) are guaranteed to show inside the WebXR DOM overlay.
+    const overlayRoot = domOverlayElement || document.body;
+    sessionInit.domOverlay = { root: overlayRoot };
 
     try {
         const session = await navigator.xr.requestSession("immersive-ar", sessionInit);
@@ -53,9 +55,7 @@ export async function requestARSession({ domOverlayElement = null } = {}) {
             requiredFeatures: ["hit-test", "local"],
             optionalFeatures: ["dom-overlay", "light-estimation", "anchors"],
         };
-        if (domOverlayElement) {
-            fallbackInit.domOverlay = { root: domOverlayElement };
-        }
+        fallbackInit.domOverlay = { root: overlayRoot };
         return await navigator.xr.requestSession("immersive-ar", fallbackInit);
     }
 }
