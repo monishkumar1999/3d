@@ -52,14 +52,32 @@ export default function ModelViewerAR({ src, productName = "Product", onClose })
 
     const applyYOffset = useCallback((newOffset) => {
         setYOffset(newOffset);
-        // model-viewer: adjust the camera target Y to visually raise/lower the model
         const mv = modelViewerRef.current;
-        if (mv && typeof mv.cameraTarget !== "undefined") {
-            try {
-                // cameraTarget shifts where the model is centered — moves the model up/down
-                mv.cameraTarget = `0m ${newOffset.toFixed(3)}m 0m`;
-            } catch (_) {}
-        }
+        if (!mv) return;
+
+        // Strategy 1: Direct Three.js scene/model position (most reliable in AR mode).
+        // model-viewer builds on Three.js; after object-placed, position is NOT reset each frame.
+        try {
+            // Access the internal scene model (Three.js Object3D)
+            if (mv._scene && mv._scene.model) {
+                mv._scene.model.position.y = newOffset;
+                // Signal model-viewer to re-render
+                if (mv._renderer) mv._renderer.needsRender = true;
+                return; // success — don't fall through
+            }
+        } catch (_) {}
+
+        // Strategy 2: Access the model directly via the public 'model' property
+        try {
+            if (mv.model) {
+                mv.model.position.y = newOffset;
+            }
+        } catch (_) {}
+
+        // Strategy 3: Fallback — cameraTarget (only works in 3D preview, not AR)
+        try {
+            mv.cameraTarget = `0m ${newOffset.toFixed(3)}m 0m`;
+        } catch (_) {}
     }, []);
 
     const startYMove = useCallback((delta) => {
@@ -119,6 +137,27 @@ export default function ModelViewerAR({ src, productName = "Product", onClose })
             const status = e.detail?.status ?? AR_STATUS.NOT_PRESENTING;
             setArStatus(status);
             setIsARActive(status !== AR_STATUS.NOT_PRESENTING);
+
+            // When model is placed/re-placed, re-apply the current Y offset.
+            // model-viewer resets scene position on each new placement, so we must restore it.
+            if (status === AR_STATUS.OBJECT_PLACED) {
+                // Small delay to let model-viewer finish its own placement update first
+                setTimeout(() => {
+                    setYOffset((currentOffset) => {
+                        // Re-apply via all strategies
+                        if (!mv) return currentOffset;
+                        try {
+                            if (mv._scene && mv._scene.model) {
+                                mv._scene.model.position.y = currentOffset;
+                                if (mv._renderer) mv._renderer.needsRender = true;
+                                return currentOffset;
+                            }
+                        } catch (_) {}
+                        try { if (mv.model) mv.model.position.y = currentOffset; } catch (_) {}
+                        return currentOffset;
+                    });
+                }, 100);
+            }
         };
 
         mv.addEventListener("load", handleLoad);
