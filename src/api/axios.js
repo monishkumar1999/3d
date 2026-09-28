@@ -1,12 +1,8 @@
 import axios from 'axios';
 
-// Dynamically replace localhost with current window.location.hostname for mobile network access
+// Use /api to route through Vite's proxy (works over HTTPS on mobile without mixed-content errors)
 const getBaseUrl = () => {
-    const rawUrl = import.meta.env.VITE_API || 'http://localhost:5000';
-    if (typeof window !== 'undefined' && window.location.hostname && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-        return rawUrl.replace('localhost', window.location.hostname).replace('127.0.0.1', window.location.hostname);
-    }
-    return rawUrl;
+    return import.meta.env.VITE_API || '/api';
 };
 
 const api = axios.create({
@@ -18,3 +14,4 @@ const api = axios.create({
 });
 
 export default api;
+

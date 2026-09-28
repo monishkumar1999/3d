@@ -10,3 +10,18 @@
 body {
   font-family: 'Inter', sans-serif;
 }
+
+/* ── WebXR AR active state ──────────────────────────────────
+   When a WebXR immersive-ar session is active, hide all non-AR
+   page content (layout, sidebar, header) so the camera feed
+   can show through the transparent WebGL canvas.
+   Only #ar-overlay-portal (our dedicated AR UI root) stays visible.
+   ─────────────────────────────────────────────────────────── */
+body[data-ar-active="true"] > *:not(#ar-overlay-portal) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+body[data-ar-active="true"] canvas {
+  background: transparent !important;
+}

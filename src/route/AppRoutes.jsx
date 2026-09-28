@@ -13,6 +13,7 @@ import ProductConfigList from "../product_config/ProductConfigList";
 import MeshConfigList from "../product_config/MeshConfigList";
 import TestSDK from "../sdkComponent/TestSDK.jsx";
 import SavedDesignsPage from "../components/SavedDesignsPage";
+import ARModelSelector from "../ar/ARModelSelector";
 
 // ----------------------------------
 
@@ -41,6 +42,7 @@ const AppRoutes = () => {
         <Route path="/product-config-list" element={<ProductConfigList />} />
         <Route path="/mesh-config" element={<MeshConfigList />} />
         <Route path="/test-sdk" element={<TestSDK />} />
+        <Route path="/ar-select" element={<ARModelSelector />} />
       </Route>
 
       {/* Catch-all route for 404 */}

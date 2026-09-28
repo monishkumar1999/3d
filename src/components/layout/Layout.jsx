@@ -15,7 +15,8 @@ import {
   Layers,
   GitMerge,
   FileCode,
-  FolderHeart
+  FolderHeart,
+  Camera
 } from "lucide-react";
 
 
@@ -33,6 +34,7 @@ const SIDEBAR_ITEMS = [
    { icon: Box, label: "3D Model List", href: "/product-config-list" },
    { icon: Layers, label: "Mesh Configuration", href: "/mesh-config" },
    { icon: FileCode, label: "SVG Converter", href: "/svg-converter" },
+   { icon: Camera, label: "AR Viewer", href: "/ar-select" },
 ];
 
 

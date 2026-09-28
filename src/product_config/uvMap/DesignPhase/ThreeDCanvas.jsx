@@ -43,7 +43,7 @@ export const ThreeDCanvas = ({
                             className="flex items-center gap-1.5 bg-indigo-600/90 hover:bg-indigo-600 text-white backdrop-blur-xl px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-lg shadow-indigo-500/20 transition-all hover:scale-105 active:scale-95 border border-white/20"
                         >
                             <Camera size={14} className="animate-pulse" />
-                            <span>View in AR</span>
+                            <span>View in ARs</span>
                         </button>
                     </div>
 

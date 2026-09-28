@@ -76,6 +76,9 @@ export default function PlaneDetection({ active, onHitTestResult }) {
         };
     }, [active, gl.xr]);
 
+    const consecutiveHitsRef = useRef(0);
+    const lastPosRef = useRef(new THREE.Vector3());
+
     // Per-frame hit test calculation loop
     useFrame((state, delta, xrFrame) => {
         if (!active || !xrFrame || !hitTestSourceRef.current) {
@@ -96,6 +99,17 @@ export default function PlaneDetection({ active, onHitTestResult }) {
                 hitMatrix.current.fromArray(pose.transform.matrix);
                 hitMatrix.current.decompose(tempPosition.current, tempQuaternion.current, tempScale.current);
 
+                // Calculate surface stability based on distance from previous hit
+                const dist = tempPosition.current.distanceTo(lastPosRef.current);
+                if (dist < 0.08) {
+                    consecutiveHitsRef.current = Math.min(30, consecutiveHitsRef.current + 1);
+                } else {
+                    consecutiveHitsRef.current = Math.max(1, consecutiveHitsRef.current - 2);
+                }
+                lastPosRef.current.copy(tempPosition.current);
+
+                const confidence = Math.min(1.0, consecutiveHitsRef.current / 15);
+
                 if (onHitTestResult) {
                     onHitTestResult({
                         visible: true,
@@ -103,15 +117,19 @@ export default function PlaneDetection({ active, onHitTestResult }) {
                         quaternion: tempQuaternion.current,
                         rawMatrix: hitMatrix.current,
                         hitResult: hit,
+                        confidence: confidence,
+                        isStable: confidence >= 0.7,
                     });
                 }
                 return;
             }
         }
 
+        consecutiveHitsRef.current = Math.max(0, consecutiveHitsRef.current - 1);
+
         // If no surface detected in this frame
         if (onHitTestResult) {
-            onHitTestResult({ visible: false, position: null, quaternion: null });
+            onHitTestResult({ visible: false, position: null, quaternion: null, confidence: 0, isStable: false });
         }
     });
 

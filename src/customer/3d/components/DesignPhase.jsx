@@ -1696,7 +1696,7 @@ const DesignPhase = ({ productId, glbUrl, meshConfig, meshTextures, globalMateri
                         <div className="bg-white/90 backdrop-blur-md px-4 py-2 rounded-full shadow-sm border border-white/50 inline-flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
                             <h1 className="font-bold text-zinc-800 text-xs">
-                                <span className="hidden sm:inline">Editor Live <span className="text-zinc-300 mx-2">|</span> </span>
+                                <span className="hidden sm:inline">Editors Live <span className="text-zinc-300 mx-2">|</span> </span>
                                 <span className="text-indigo-600">{productName || 'Untitled Project'}</span>
                             </h1>
                         </div>

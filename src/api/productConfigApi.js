@@ -21,7 +21,15 @@ export async function saveProductConfig(formData) {
  * Fetches lightweight product list (id + name) for selector dropdowns.
  */
 export async function getProductNames() {
-    return api.get(`/product/list-all`);
+    try {
+        const res = await api.get(`/product/list-all`);
+        if (res.data?.success && res.data?.products) return res;
+        if (res.data && Array.isArray(res.data)) return { data: { success: true, products: res.data } };
+        return res;
+    } catch (err) {
+        // Fallback to /product/list if list-all is not defined on backend
+        return api.get(`/product/list`);
+    }
 }
 
 /**

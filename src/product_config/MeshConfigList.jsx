@@ -197,10 +197,13 @@ const ProductDetail = ({ product, onBack }) => {
     const [error, setError] = useState(null);
     const [selectedMesh, setSelectedMesh] = useState(null);
 
+    const prodId = product.id ?? product._id ?? product.product_id;
+
     useEffect(() => {
         const load = async () => {
+            if (!prodId) return;
             try {
-                const res = await getProductDetails(product.id);
+                const res = await getProductDetails(prodId);
                 if (!res.data?.success) throw new Error('Failed to load product');
                 setGlbUrl(res.data.product.base_model_url);
                 setConfiguration(res.data.product.configuration);
@@ -212,7 +215,7 @@ const ProductDetail = ({ product, onBack }) => {
             }
         };
         load();
-    }, [product.id]);
+    }, [prodId]);
 
     const handleMeshesExtracted = useCallback((extracted) => setMeshes(extracted), []);
 
@@ -412,40 +415,45 @@ const ProductDetail = ({ product, onBack }) => {
 };
 
 /* ── Product Card ── */
-const ProductCard = ({ product, onSelect, onUvOpen }) => (
-    <div className="group relative bg-white rounded-3xl border border-zinc-100 p-6 hover:shadow-xl hover:shadow-zinc-200/50 hover:border-violet-100 transition-all duration-300 cursor-pointer"
-        onClick={() => onSelect(product)}>
-        <div className="flex flex-col h-full space-y-6">
-            <div className="flex items-start justify-between">
-                <div className="w-14 h-14 bg-violet-50 rounded-2xl flex items-center justify-center text-violet-600 group-hover:bg-violet-600 group-hover:text-white transition-all duration-500">
-                    <Hexagon size={28} />
+const ProductCard = ({ product, onSelect, onUvOpen }) => {
+    const prodId = String(product?.id ?? product?._id ?? product?.product_id ?? '');
+    const prodName = product?.name || product?.product_name || 'Unnamed Product';
+
+    return (
+        <div className="group relative bg-white rounded-3xl border border-zinc-100 p-6 hover:shadow-xl hover:shadow-zinc-200/50 hover:border-violet-100 transition-all duration-300 cursor-pointer"
+            onClick={() => onSelect(product)}>
+            <div className="flex flex-col h-full space-y-6">
+                <div className="flex items-start justify-between">
+                    <div className="w-14 h-14 bg-violet-50 rounded-2xl flex items-center justify-center text-violet-600 group-hover:bg-violet-600 group-hover:text-white transition-all duration-500">
+                        <Hexagon size={28} />
+                    </div>
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-700 rounded-full text-xs font-black uppercase tracking-wider">
+                        <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" /> Ready
+                    </div>
                 </div>
-                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-700 rounded-full text-xs font-black uppercase tracking-wider">
-                    <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" /> Ready
+                <div className="space-y-2">
+                    <h3 className="text-xl font-black text-zinc-900 leading-tight group-hover:text-violet-600 transition-colors">{prodName}</h3>
+                    <div className="flex items-center gap-2 text-zinc-400">
+                        <Clock size={14} />
+                        <span className="text-xs font-bold font-mono tracking-tighter uppercase">ID: {prodId.slice(0, 8) || 'N/A'}</span>
+                    </div>
                 </div>
-            </div>
-            <div className="space-y-2">
-                <h3 className="text-xl font-black text-zinc-900 leading-tight group-hover:text-violet-600 transition-colors">{product.name}</h3>
-                <div className="flex items-center gap-2 text-zinc-400">
-                    <Clock size={14} />
-                    <span className="text-xs font-bold font-mono tracking-tighter uppercase">ID: {product.id.slice(0, 8)}</span>
-                </div>
-            </div>
-            <div className="pt-4 flex items-center justify-between border-t border-zinc-50 mt-auto">
-                <span className="text-xs font-black text-zinc-400 uppercase tracking-widest">View Meshes</span>
-                <div className="flex items-center gap-2">
-                    <button onClick={(e) => { e.stopPropagation(); onUvOpen(product); }}
-                        className="px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-black hover:bg-indigo-100 transition-all" title="Open UV Editor">
-                        UV Editor
-                    </button>
-                    <div className="w-10 h-10 bg-zinc-50 rounded-xl flex items-center justify-center text-zinc-400 group-hover:bg-violet-50 group-hover:text-violet-600 transition-all">
-                        <ChevronRight size={20} />
+                <div className="pt-4 flex items-center justify-between border-t border-zinc-50 mt-auto">
+                    <span className="text-xs font-black text-zinc-400 uppercase tracking-widest">View Meshes</span>
+                    <div className="flex items-center gap-2">
+                        <button onClick={(e) => { e.stopPropagation(); onUvOpen(product); }}
+                            className="px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-black hover:bg-indigo-100 transition-all" title="Open UV Editor">
+                            UV Editor
+                        </button>
+                        <div className="w-10 h-10 bg-zinc-50 rounded-xl flex items-center justify-center text-zinc-400 group-hover:bg-violet-50 group-hover:text-violet-600 transition-all">
+                            <ChevronRight size={20} />
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
-);
+    );
+};
 
 /* ── Main Page ── */
 const MeshConfigList = () => {
@@ -459,7 +467,8 @@ const MeshConfigList = () => {
         const fetchProducts = async () => {
             try {
                 const response = await getProductNames();
-                if (response.data.success) setProducts(response.data.products);
+                const list = response?.data?.products || response?.data?.data || (Array.isArray(response?.data) ? response.data : []);
+                setProducts(list);
             } catch (error) {
                 console.error('Failed to fetch products', error);
             } finally {
@@ -469,7 +478,7 @@ const MeshConfigList = () => {
         fetchProducts();
     }, []);
 
-    const filteredProducts = products.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
+    const filteredProducts = products.filter(p => (p.name || p.product_name || '').toLowerCase().includes(searchTerm.toLowerCase()));
 
     if (selectedProduct) {
         return (
@@ -507,7 +516,14 @@ const MeshConfigList = () => {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {filteredProducts.map((p) => <ProductCard key={p.id} product={p} onSelect={setSelectedProduct} onUvOpen={(prod) => navigate(`/uvMap/${prod.id}`)} />)}
+                    {filteredProducts.map((p, idx) => (
+                        <ProductCard
+                            key={p.id ?? p._id ?? idx}
+                            product={p}
+                            onSelect={setSelectedProduct}
+                            onUvOpen={(prod) => navigate(`/uvMap/${prod.id ?? prod._id}`)}
+                        />
+                    ))}
                 </div>
             )}
         </div>
