@@ -8,6 +8,7 @@ export const WorkspaceArea = ({
     meshColors, globalMaterial, selectedMesh, setSelectedMesh
 }) => {
     const activeMeshes = Object.entries(meshConfig).filter(([_, cfg]) => cfg.maskUrl);
+    const targetMesh = selectedMesh || activeMeshes[0]?.[0];
 
     return (
         <div className="flex-1 bg-[#f8f9fc] relative overflow-hidden ml-0 h-full">
@@ -41,11 +42,11 @@ export const WorkspaceArea = ({
                             key={meshName}
                             meshName={meshName}
                             maskUrl={cfg.maskUrl}
-                            stickerUrl={activeStickerUrl}
+                            stickerUrl={targetMesh === meshName ? activeStickerUrl : null}
                             onUpdateTexture={onUpdateTexture}
                             onStickerAdded={() => setActiveStickerUrl(null)}
                             bgColor={meshColors[meshName] || globalMaterial.color || "#ffffff"}
-                            isSelected={selectedMesh === meshName}
+                            isSelected={targetMesh === meshName}
                             onClick={() => setSelectedMesh(meshName)}
                         />
                     ))}

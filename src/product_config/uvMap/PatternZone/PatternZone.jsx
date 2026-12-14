@@ -9,7 +9,7 @@ import { usePatternExport } from "../hooks/usePatternExport";
 import { usePatternZoneHandlers } from "./usePatternZoneHandlers";
 import { updatePatternState } from "../../../store/redux/uvMapSlice";
 
-const PatternZone = ({ meshName, maskUrl, stickerUrl, onUpdateTexture, onStickerAdded, isSelected, onClick }) => {
+const PatternZone = ({ meshName, maskUrl, stickerUrl, onUpdateTexture, onStickerAdded, isSelected, onClick, bgColor = "#ffffff" }) => {
     const stageRef = useRef(null);
     const uiContainerRef = useRef(null);
     const trRef = useRef(null);
@@ -35,7 +35,7 @@ const PatternZone = ({ meshName, maskUrl, stickerUrl, onUpdateTexture, onSticker
 
     const { triggerExport } = usePatternExport({
         stageRef, maskImg, uiScale, displayW, displayH,
-        stickersRef, textNodesRef, zonesRef, meshName, onUpdateTexture, trRef
+        stickersRef, textNodesRef, zonesRef, meshName, onUpdateTexture, trRef, bgColor
     });
 
     usePatternZoneHandlers({
@@ -164,7 +164,11 @@ const PatternZone = ({ meshName, maskUrl, stickerUrl, onUpdateTexture, onSticker
     };
 
     return (
-        <div className="relative group transition-all duration-300 p-2 z-10" onClick={onClick}>
+        <div
+            className="relative group transition-all duration-300 p-2 z-10"
+            onClick={onClick}
+            onPointerDownCapture={onClick}
+        >
             <PatternHeader meshName={meshName} isSelected={isSelected} triggerExport={triggerExport} onUpdateTexture={onUpdateTexture} />
 
             <div ref={uiContainerRef} className={`rounded-lg overflow-hidden transition-all duration-300 bg-black border border-zinc-200 ${isSelected ? 'ring-4 ring-indigo-500 shadow-xl scale-[1.02]' : 'shadow-sm'}`} style={{ width: displayW, height: displayH, position: 'relative' }}>

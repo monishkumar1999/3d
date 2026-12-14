@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 
 export const useApplyBaseMaterial = ({
-    clonedScene, baseTextures, pbrTextures, meshMaterials = {}, materialProps, globalMaterial, showOriginal, selectedMesh
+    clonedScene, meshTextures = {}, baseTextures, pbrTextures, meshMaterials = {}, materialProps, globalMaterial, showOriginal, selectedMesh
 }) => {
     const textureLoader = useMemo(() => new THREE.TextureLoader(), []);
 
@@ -147,8 +147,27 @@ export const useApplyBaseMaterial = ({
                 }
             }
             mat.needsUpdate = true;
+
+            // Apply custom design textures (stickers, text, etc.) from the PatternZone editor
+            // This uses the same direct-mapping approach as the customer-facing DynamicModel
+            const customTex = meshTextures && (
+                meshTextures[child.name] ||
+                (typeof child.name === 'string' && (meshTextures[child.name.toLowerCase()] || meshTextures[child.name.toUpperCase()]))
+            );
+            if (customTex) {
+                mat.map = customTex;
+                mat.map.flipY = false;
+                mat.map.colorSpace = THREE.SRGBColorSpace;
+                mat.map.generateMipmaps = true;
+                mat.map.minFilter = THREE.LinearMipmapLinearFilter;
+                mat.map.magFilter = THREE.LinearFilter;
+                mat.map.anisotropy = 16;
+                mat.color.set('#ffffff'); // Reset tint so texture renders at full color
+                mat.map.needsUpdate = true;
+                mat.needsUpdate = true;
+            }
         });
-    }, [clonedScene, baseTextures, pbrTextures, meshMaterials, materialProps, globalMaterial, showOriginal, textureLoader, selectedMesh]);
+    }, [clonedScene, meshTextures, baseTextures, pbrTextures, meshMaterials, materialProps, globalMaterial, showOriginal, textureLoader, selectedMesh]);
 
     // Highlight selected mesh with emissive glow
     useEffect(() => {
@@ -159,9 +178,9 @@ export const useApplyBaseMaterial = ({
             const mat = child.material;
             if (!mat) return;
 
-            if (child.name === selectedMesh) {
+            if (selectedMesh && child.name && child.name.toLowerCase() === selectedMesh.toLowerCase()) {
                 mat.emissive = new THREE.Color(0x4f46e5); // indigo highlight
-                mat.emissiveIntensity = 0.35;
+                mat.emissiveIntensity = 0.12; // subtle highlight so textures remain clearly visible
             } else {
                 mat.emissive = new THREE.Color(0x000000);
                 mat.emissiveIntensity = 0;

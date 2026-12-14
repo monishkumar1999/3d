@@ -6,7 +6,7 @@ export const useMeshDiscovery = (clonedScene, setMeshList, onMeshLoaded) => {
     useEffect(() => {
         const meshNames = [];
         clonedScene.traverse((child) => {
-            if (child.isMesh) {
+            if (child.isMesh && !child.userData['__stickerOverlay__'] && !child.name?.endsWith('__stickerOverlay')) {
                 meshNames.push(child.name);
             }
         });

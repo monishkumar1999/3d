@@ -16,7 +16,7 @@ function useStableDebounce(fn, delay) {
 
 export const usePatternExport = ({
     stageRef, maskImg, uiScale, displayW, displayH,
-    stickersRef, textNodesRef, zonesRef, meshName, onUpdateTexture, trRef
+    stickersRef, textNodesRef, zonesRef, meshName, onUpdateTexture, trRef, bgColor
 }) => {
     const EXPORT_SIZE = 2048;
 
@@ -48,6 +48,12 @@ export const usePatternExport = ({
             offscreen.height = canvasH;
             const ctx = offscreen.getContext('2d');
 
+            // Draw base fabric color across the UV canvas
+            if (bgColor) {
+                ctx.fillStyle = bgColor;
+                ctx.fillRect(0, 0, canvasW, canvasH);
+            }
+
             // Apply zone clipping if zones exist
             const currentZones = zonesRef.current;
             if (currentZones && currentZones.length > 0) {
@@ -66,29 +72,44 @@ export const usePatternExport = ({
                 ctx.clip();
             }
 
-            // Draw stickers at their exact internal-coordinate positions
+            // Draw stickers at their exact internal-coordinate positions (matching Konva's top-left origin)
             const stickers = stickersRef.current;
             for (const s of stickers) {
-                if (!s.image) continue;
+                let img = s.image;
+                if (!img && (s.url || s.src)) {
+                    try {
+                        img = new window.Image();
+                        img.crossOrigin = "Anonymous";
+                        img.src = s.url || s.src;
+                        if (!img.complete) {
+                            await new Promise((resolve) => {
+                                img.onload = resolve;
+                                img.onerror = resolve;
+                            });
+                        }
+                    } catch (e) {
+                        console.error("Failed to load sticker image in export:", e);
+                    }
+                }
+                if (!img) continue;
+
                 ctx.save();
-                // Translate to sticker center, rotate, then draw centered
-                const cx = (s.x + s.width / 2) * scale;
-                const cy = (s.y + s.height / 2) * scale;
-                console.log("[usePatternExport] Drawing sticker image on canvas. Original size:", s.width, "x", s.height, "Original pos:", s.x, s.y, "Scaled pos:", cx, cy);
-                ctx.translate(cx, cy);
+                const sx = s.x * scale;
+                const sy = s.y * scale;
+                ctx.translate(sx, sy);
                 if (s.rotation) ctx.rotate((s.rotation * Math.PI) / 180);
                 ctx.globalAlpha = s.opacity ?? 1;
                 ctx.drawImage(
-                    s.image,
-                    (-s.width / 2) * scale,
-                    (-s.height / 2) * scale,
+                    img,
+                    0,
+                    0,
                     s.width * scale,
                     s.height * scale
                 );
                 ctx.restore();
             }
 
-            // Draw text nodes
+            // Draw text nodes (matching Konva's font styling and origin)
             const textNodes = textNodesRef.current;
             for (const t of textNodes) {
                 ctx.save();
@@ -97,7 +118,7 @@ export const usePatternExport = ({
                 ctx.translate(tx, ty);
                 if (t.rotation) ctx.rotate((t.rotation * Math.PI) / 180);
                 ctx.globalAlpha = t.opacity ?? 1;
-                ctx.font = `${(t.fontStyle || '')} ${(t.fontWeight || '')} ${(t.fontSize || 80) * scale}px ${t.fontFamily || 'Inter'}`.trim();
+                ctx.font = `${(t.fontStyle || 'bold')} ${(t.fontWeight || '')} ${(t.fontSize || 80) * scale}px ${t.fontFamily || 'Inter'}`.trim();
                 ctx.fillStyle = t.fill || '#ffffff';
                 ctx.textBaseline = 'top';
                 ctx.fillText(t.text || '', 0, 0);

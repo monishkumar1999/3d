@@ -3,10 +3,9 @@ import { Center } from "@react-three/drei";
 import { useSelector } from "react-redux";
 import { useMeshDiscovery } from "./useMeshDiscovery";
 import { useApplyBaseMaterial } from "./useApplyBaseMaterial";
-import { useApplyStickerOverlay } from "./useApplyStickerOverlay";
 
 const DynamicModel = React.memo(({
-    url, meshTextures, baseTextures, pbrTextures, meshMaterials = {}, materialProps, showOriginal = false, setMeshList, onMeshLoaded, selectedMesh
+    url, meshTextures, baseTextures, pbrTextures, meshMaterials = {}, materialProps, showOriginal = false, setMeshList, onMeshLoaded, selectedMesh, setSelectedMesh
 }) => {
     // 1. Get model and clone it once
     const { scene } = useGLTF_custom(url);
@@ -27,14 +26,20 @@ const DynamicModel = React.memo(({
     // 3. Hooks
     useMeshDiscovery(clonedScene, setMeshList, onMeshLoaded);
     useApplyBaseMaterial({
-        clonedScene, baseTextures, pbrTextures, meshMaterials, materialProps, globalMaterial, showOriginal, selectedMesh
-    });
-    useApplyStickerOverlay({
-        clonedScene, meshTextures, meshMaterials, globalMaterial, showOriginal
+        clonedScene, meshTextures, baseTextures, pbrTextures, meshMaterials, materialProps, globalMaterial, showOriginal, selectedMesh
     });
 
     return (
-        <primitive object={clonedScene} />
+        <primitive
+            object={clonedScene}
+            onPointerDown={(e) => {
+                e.stopPropagation();
+                const clickedName = e.object?.name?.replace(/__stickerOverlay$/, '');
+                if (clickedName && setSelectedMesh) {
+                    setSelectedMesh(clickedName);
+                }
+            }}
+        />
     );
 });
 

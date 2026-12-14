@@ -24,6 +24,16 @@ export const DesignPhase = ({
     const [isSaving, setIsSaving] = useState(false);
     const [isSavedDesignsModalOpen, setIsSavedDesignsModalOpen] = useState(false);
 
+    // Auto-select first active mesh if none selected
+    React.useEffect(() => {
+        if (!selectedMesh && meshConfig) {
+            const firstActive = Object.keys(meshConfig).find(k => meshConfig[k]?.maskUrl);
+            if (firstActive) {
+                setSelectedMesh(firstActive);
+            }
+        }
+    }, [meshConfig, selectedMesh]);
+
     // Sync meshMaterials with baseTextures on load
     React.useEffect(() => {
         if (baseTextures && Object.keys(baseTextures).length > 0) {
@@ -202,7 +212,7 @@ export const DesignPhase = ({
                 glbUrl={glbUrl} meshTextures={meshTextures} baseTextures={baseTextures} pbrTextures={pbrTextures}
                 meshMaterials={meshMaterials} globalMaterial={globalMaterial} brightness={brightness}
                 envPreset={envPreset} handleSaveClick={handleSaveClick} isSaving={isSaving}
-                selectedMesh={selectedMesh}
+                selectedMesh={selectedMesh} setSelectedMesh={setSelectedMesh}
             />
             <SavedDesignsModal
                 isOpen={isSavedDesignsModalOpen}

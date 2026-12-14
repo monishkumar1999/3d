@@ -9,65 +9,123 @@ export const useApplyStickerOverlay = ({
 
         clonedScene.traverse(child => {
             if (!child.isMesh) return;
-            if (child.userData[overlayTag]) return; // skip overlays themselves
+            if (child.userData[overlayTag] || child.name?.endsWith('__stickerOverlay')) return; // skip overlays themselves
             const meshName = child.name;
 
-            const stickerTex = meshTextures[meshName];
-            let overlay = child.children.find(c => c.userData[overlayTag]);
+            // Case-resilient texture lookup
+            const stickerTex = meshTextures[meshName] ||
+                (typeof meshName === 'string' && (meshTextures[meshName.toLowerCase()] || meshTextures[meshName.toUpperCase()]));
 
-            if (stickerTex) {
-                console.log("[StickerOverlay] Mesh:", meshName, "found sticker texture. Existing overlay:", !!overlay);
-            }
+            // Look for existing overlay in child.userData, child.parent, or child
+            let overlay = child.userData.stickerOverlay ||
+                (child.parent && child.parent.children.find(c => c.name === `${meshName}__stickerOverlay`)) ||
+                child.children.find(c => c.name === `${meshName}__stickerOverlay` || c.userData[overlayTag]);
 
             if (!stickerTex || showOriginal) {
                 if (overlay) {
-                    console.log("[StickerOverlay] Removing overlay for mesh:", meshName);
-                    if (overlay.material) overlay.material.dispose();
-                    child.remove(overlay);
+                    if (overlay.material) {
+                        if (Array.isArray(overlay.material)) overlay.material.forEach(m => m.dispose());
+                        else overlay.material.dispose();
+                    }
+                    if (overlay.parent) overlay.parent.remove(overlay);
+                    delete child.userData.stickerOverlay;
                 }
                 return;
             }
 
-            const meshMat = meshMaterials[meshName] || {};
+            const meshMat = meshMaterials[meshName] ||
+                (typeof meshName === 'string' && (meshMaterials[meshName.toLowerCase()] || meshMaterials[meshName.toUpperCase()])) || {};
+            const isTransmissive = (meshMat.transmission !== undefined ? Number(meshMat.transmission) : 0) > 0;
             const currentRoughness = meshMat.roughness !== undefined ? meshMat.roughness : (globalMaterial?.roughness ?? 0.5);
             const currentMetalness = meshMat.metalness !== undefined ? meshMat.metalness : (globalMaterial?.metalness ?? 0);
             const currentOpacity = meshMat.opacity !== undefined ? Number(meshMat.opacity) : 1;
 
             if (overlay) {
-                overlay.material.map = stickerTex;
-                if (stickerTex) stickerTex.needsUpdate = true; // Force texture upload to GPU
-                overlay.material.transparent = false; // Render in opaque pass so it shows through transmissive glass
-                overlay.material.alphaTest = 0.05;
-                overlay.material.depthWrite = true;
-                overlay.material.roughness = currentRoughness;
-                overlay.material.metalness = currentMetalness;
-                overlay.material.transmission = 0; // Stickers are opaque graphics, not refractive glass
-                overlay.material.opacity = currentOpacity;
-                overlay.renderOrder = (child.renderOrder || 0) + 1; // Always render overlay after parent mesh
-                overlay.material.needsUpdate = true;
+                const targetMat = Array.isArray(overlay.material) ? overlay.material[0] : overlay.material;
+                if (targetMat) {
+                    targetMat.map = stickerTex;
+                    targetMat.transparent = !isTransmissive;
+                    targetMat.alphaTest = isTransmissive ? 0.05 : 0.001;
+                    targetMat.depthWrite = isTransmissive;
+                    targetMat.polygonOffset = true;
+                    targetMat.polygonOffsetFactor = -4;
+                    targetMat.polygonOffsetUnits = -4;
+                    targetMat.side = THREE.DoubleSide;
+                    targetMat.roughness = currentRoughness;
+                    targetMat.metalness = currentMetalness;
+                    targetMat.transmission = 0;
+                    targetMat.opacity = currentOpacity;
+                    if (child.material?.normalMap) {
+                        targetMat.normalMap = child.material.normalMap;
+                        if (child.material.normalScale) targetMat.normalScale = child.material.normalScale;
+                    }
+                    if (Array.isArray(overlay.material)) {
+                        overlay.material.forEach(m => {
+                            m.map = stickerTex;
+                            m.needsUpdate = true;
+                        });
+                    } else {
+                        targetMat.needsUpdate = true;
+                    }
+                }
+                overlay.renderOrder = 10;
+                if (stickerTex) stickerTex.needsUpdate = true;
             } else {
-                console.log("[StickerOverlay] Creating NEW overlay mesh for parent:", meshName);
                 const mat = new THREE.MeshPhysicalMaterial({
                     map: stickerTex,
-                    transparent: false, // Render in opaque pass so it shows through transmissive glass
-                    alphaTest: 0.05,
-                    depthWrite: true,
+                    transparent: !isTransmissive,
+                    alphaTest: isTransmissive ? 0.05 : 0.001,
+                    depthWrite: isTransmissive,
                     polygonOffset: true,
                     polygonOffsetFactor: -4,
                     polygonOffsetUnits: -4,
                     side: THREE.DoubleSide,
                     roughness: currentRoughness,
                     metalness: currentMetalness,
-                    transmission: 0, // Stickers are opaque graphics, not refractive glass
+                    transmission: 0,
                     opacity: currentOpacity,
                     ior: 1.5,
                     thickness: 0.5,
                 });
 
-                overlay = new THREE.Mesh(child.geometry, mat);
-                overlay.renderOrder = (child.renderOrder || 0) + 1; // Always render overlay after parent mesh
+                if (child.material?.normalMap) {
+                    mat.normalMap = child.material.normalMap;
+                    if (child.material.normalScale) mat.normalScale = child.material.normalScale;
+                }
+
+                if (child.isSkinnedMesh) {
+                    overlay = new THREE.SkinnedMesh(child.geometry, mat);
+                    overlay.bind(child.skeleton, child.bindMatrix);
+                } else {
+                    overlay = new THREE.Mesh(child.geometry, mat);
+                }
+
+                // Support multi-material groups if present on geometry
+                if (child.geometry.groups && child.geometry.groups.length > 1) {
+                    const maxIdx = Math.max(...child.geometry.groups.map(g => g.materialIndex || 0));
+                    overlay.material = new Array(maxIdx + 1).fill(mat);
+                }
+
+                if (child.morphTargetInfluences) {
+                    overlay.morphTargetInfluences = child.morphTargetInfluences;
+                    overlay.morphTargetDictionary = child.morphTargetDictionary;
+                }
+
+                overlay.position.copy(child.position);
+                overlay.quaternion.copy(child.quaternion);
+                overlay.scale.copy(child.scale);
+
+                overlay.name = `${meshName}__stickerOverlay`;
+                overlay.renderOrder = 10;
                 overlay.userData[overlayTag] = true;
-                child.add(overlay); 
+                child.userData.stickerOverlay = overlay;
+
+                // Add to child.parent as sibling so SkinnedMesh and Mesh transforms don't double-multiply
+                if (child.parent) {
+                    child.parent.add(overlay);
+                } else {
+                    child.add(overlay);
+                }
             }
         });
     }, [clonedScene, meshTextures, meshMaterials, globalMaterial, showOriginal]);

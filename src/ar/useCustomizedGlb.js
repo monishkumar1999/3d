@@ -183,7 +183,7 @@ async function exportSceneToGlb(modelProps) {
             const srcCanvas = canvasTex.image ?? canvasTex.source?.data;
             if (srcCanvas && typeof srcCanvas.toDataURL === "function") {
                 const newTex = new THREE.CanvasTexture(srcCanvas);
-                newTex.flipY = canvasTex.flipY ?? true;
+                newTex.flipY = canvasTex.flipY ?? false;
                 newTex.colorSpace = canvasTex.colorSpace ?? THREE.SRGBColorSpace;
                 newTex.needsUpdate = true;
                 mat.map = newTex;
